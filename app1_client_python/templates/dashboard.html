@@ -1,0 +1,257 @@
+{% extends "base.html" %}
+{% block title %}Dashboard | Cliente HSRT{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h1 class="h3 mb-1 fw-bold">
+      <i class="bi bi-speedometer2 text-primary me-2"></i>Dashboard
+    </h1>
+    <p class="text-muted mb-0">
+      Resumen en tiempo real desde la capa de servicios (App1)
+    </p>
+  </div>
+</div>
+
+<!-- Card contenedora de los conteos mejorada -->
+<div class="card mb-4">
+  <div class="card-header">
+    <h5 class="mb-0 fw-semibold">
+      <i class="bi bi-bar-chart-line me-2"></i>Resumen de registros
+    </h5>
+  </div>
+  <div class="card-body p-4">
+    <div class="row g-3">
+      <div class="col-6 col-md-3">
+        <div class="card border-0 card-hover text-center" style="background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%);">
+          <div class="card-body py-3">
+            <i class="bi bi-building fs-1 text-primary mb-2 d-block"></i>
+            <div class="text-muted text-uppercase small mb-1 fw-semibold" style="letter-spacing: 0.05em;">
+              Empresas externas
+            </div>
+            <div class="fs-2 fw-bold text-primary">{{ empresas|length }}</div>
+            <a href="{{ url_for('empresas_view') }}" class="stretched-link"></a>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <div class="card border-0 card-hover text-center" style="background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);">
+          <div class="card-body py-3">
+            <i class="bi bi-geo-alt fs-1 text-warning mb-2 d-block"></i>
+            <div class="text-muted text-uppercase small mb-1 fw-semibold" style="letter-spacing: 0.05em;">
+              Ubicaciones
+            </div>
+            <div class="fs-2 fw-bold text-warning">{{ ubicaciones|length }}</div>
+            <a href="{{ url_for('ubicaciones_view') }}" class="stretched-link"></a>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <div class="card border-0 card-hover text-center" style="background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);">
+          <div class="card-body py-3">
+            <i class="bi bi-person-badge fs-1 text-success mb-2 d-block"></i>
+            <div class="text-muted text-uppercase small mb-1 fw-semibold" style="letter-spacing: 0.05em;">
+              Responsables entrega
+            </div>
+            <div class="fs-2 fw-bold text-success">{{ responsables|length }}</div>
+            <a href="{{ url_for('responsables_view') }}" class="stretched-link"></a>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <div class="card border-0 card-hover text-center" style="background: linear-gradient(135deg, #e9d5ff 0%, #d8b4fe 100%);">
+          <div class="card-body py-3">
+            <i class="bi bi-laptop fs-1 text-purple mb-2 d-block" style="color: #9333ea !important;"></i>
+            <div class="text-muted text-uppercase small mb-1 fw-semibold" style="letter-spacing: 0.05em;">
+              Equipos
+            </div>
+            <div class="fs-2 fw-bold" style="color: #9333ea;">{{ equipos|length }}</div>
+            <a href="{{ url_for('equipos_view') }}" class="stretched-link"></a>
+          </div>
+        </div>
+      </div>
+
+      {% if usuarios is defined %}
+      <div class="col-6 col-md-3">
+        <div class="card border-0 card-hover text-center" style="background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);">
+          <div class="card-body py-3">
+            <i class="bi bi-people fs-1 text-danger mb-2 d-block"></i>
+            <div class="text-muted text-uppercase small mb-1 fw-semibold" style="letter-spacing: 0.05em;">
+              Usuarios
+            </div>
+            <div class="fs-2 fw-bold text-danger">{{ usuarios|length }}</div>
+            {% if current_user() and current_user().rol == 'admin' %}
+              <a href="{{ url_for('usuarios_list') }}" class="stretched-link"></a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Accesos rápidos mejorados -->
+<div class="mb-3">
+  <h2 class="h5 fw-bold mb-0">
+    <i class="bi bi-lightning-charge text-primary me-2"></i>Accesos rápidos
+  </h2>
+  <p class="text-muted small mb-3">Navegación rápida a las secciones principales</p>
+</div>
+
+<div class="row g-3">
+  {% if current_user() and current_user().rol == 'admin' %}
+  <div class="col-12 col-md-4">
+    <a href="{{ url_for('usuarios_list') }}" class="text-decoration-none">
+      <div class="card card-hover h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center mb-2">
+            <i class="bi bi-people-fill fs-3 text-danger me-2"></i>
+            <div class="fw-bold">Gestión de usuarios</div>
+          </div>
+          <p class="text-muted mb-2 small">
+            Crear, editar y eliminar usuarios que pueden operar el sistema.
+          </p>
+          <span class="badge bg-danger-subtle text-danger">
+            <i class="bi bi-shield-lock me-1"></i>Admin
+          </span>
+        </div>
+      </div>
+    </a>
+  </div>
+  {% endif %}
+
+  <div class="col-12 col-md-4">
+    <a href="{{ url_for('empresas_view') }}" class="text-decoration-none">
+      <div class="card card-hover h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center mb-2">
+            <i class="bi bi-building fs-3 text-primary me-2"></i>
+            <div class="fw-bold">Empresas externas</div>
+          </div>
+          <p class="text-muted mb-2 small">
+            Consulta y gestión de empresas proveedoras relacionadas con ingresos de equipos.
+          </p>
+          <span class="badge bg-primary-subtle text-primary">
+            <i class="bi bi-bookmark me-1"></i>Catálogo
+          </span>
+        </div>
+      </div>
+    </a>
+  </div>
+
+  <div class="col-12 col-md-4">
+  <a href="{{ url_for('equipos_view') }}" class="text-decoration-none">
+    <div class="card card-hover h-100">
+      <div class="card-body">
+        <div class="d-flex align-items-center mb-2">
+          <i class="bi bi-laptop fs-3 text-purple me-2" style="color: #9333ea !important;"></i>
+          <div class="fw-bold">Equipos</div>
+        </div>
+        <p class="text-muted mb-2 small">
+          Vista dedicada para gestionar equipos desde el cliente Py para el HSRT.
+        </p>
+        <span class="badge" style="background-color: #f3e8ff; color: #9333ea;">
+          <i class="bi bi-device-hdd me-1"></i>Equipos Externos
+        </span>
+      </div>
+    </div>
+    </a>
+  </div>
+</div>
+
+{% if current_user() and current_user().rol == 'admin' %}
+<hr class="my-4">
+
+<div class="row g-3">
+  <!-- Explicación teórica de reCAPTCHA v3 -->
+  <div class="col-12 col-lg-7">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white py-2">
+        <span class="fw-semibold" style="font-size:0.9rem;">
+          Seguridad · reCAPTCHA v3 (score)
+        </span>
+      </div>
+      <div class="card-body" style="font-size:0.85rem;">
+        <p class="text-muted mb-2">
+          reCAPTCHA v3 no muestra el clásico “No soy un robot”. En su lugar,
+          Google calcula un <strong>score entre 0.0 y 1.0</strong> según el
+          comportamiento (movimientos, IP, historial, etc.).
+        </p>
+        <ul class="mb-2">
+          <li><strong>≈ 0.9 – 1.0:</strong> tráfico muy parecido a un humano.</li>
+          <li><strong>≈ 0.5 – 0.9:</strong> interacción normal, permitimos la acción.</li>
+          <li><strong>&lt; 0.5:</strong> comportamiento sospechoso; bloqueamos login / solicitudes.</li>
+        </ul>
+        <p class="mb-0 text-muted">
+          En este cliente HSRT usamos un umbral de <code>0.5</code> y comprobamos
+          que la <code>action</code> devuelta (por ejemplo
+          <code>login</code> o <code>forgot_password</code>) coincida con la
+          esperada. Así evitamos que un token pensado para una acción se use en otra.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tarjeta con el último score del usuario -->
+  <div class="col-12 col-lg-5">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center">
+        <span class="fw-semibold" style="font-size:0.9rem;">
+          Última verificación reCAPTCHA (sesión actual)
+        </span>
+
+        {% if recaptcha_info and recaptcha_info.passed %}
+          <span class="badge bg-success-subtle text-success-emphasis">Válida</span>
+        {% elif recaptcha_info %}
+          <span class="badge bg-danger-subtle text-danger-emphasis">Rechazada</span>
+        {% else %}
+          <span class="badge bg-secondary-subtle text-secondary-emphasis">Sin datos</span>
+        {% endif %}
+      </div>
+      <div class="card-body" style="font-size:0.85rem;">
+        {% if recaptcha_info %}
+          {% set score = recaptcha_info.score or 0.0 %}
+
+          <p class="mb-1">
+            <strong>Acción reportada:</strong>
+            {{ recaptcha_info.action or 'N/D' }}
+          </p>
+          <p class="mb-1">
+            <strong>Score:</strong>
+            {{ "%.2f"|format(score) }}
+            {% if score >= 0.9 %}
+              <span class="badge bg-success-subtle text-success-emphasis ms-1">Muy humano</span>
+            {% elif score >= 0.5 %}
+              <span class="badge bg-primary-subtle text-primary-emphasis ms-1">Interacción legítima</span>
+            {% elif score > 0 %}
+              <span class="badge bg-warning-subtle text-warning-emphasis ms-1">Sospechoso</span>
+            {% endif %}
+          </p>
+          <p class="mb-1">
+            <strong>Umbral usado:</strong>
+            {{ recaptcha_info.min_score if recaptcha_info.min_score is defined else 0.5 }}
+          </p>
+          <p class="mb-0 text-muted">
+          <strong>Fecha verificación (hora Colombia):</strong>
+          {{ recaptcha_info.checked_at_co or recaptcha_info.checked_at_utc or 'N/D' }}
+          </p>
+
+        {% else %}
+          <p class="mb-0 text-muted">
+            Aún no hay ninguna verificación reCAPTCHA registrada en esta sesión
+            (inicia sesión o usa “Olvidé mi contraseña” para generar una).
+          </p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+
+
+{% endblock %}

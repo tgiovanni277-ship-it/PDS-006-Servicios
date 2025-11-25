@@ -1,0 +1,1002 @@
+{% extends "base.html" %}
+{% block title %}Equipos externos | Cliente HSRT{% endblock %}
+
+{% block content %}
+
+<style>
+  /* Ajustes suaves solo para esta vista */
+  .toolbar .form-label {
+    font-size: 0.8rem;
+    margin-bottom: 0.15rem;
+  }
+
+  .table-sm th,
+  .table-sm td {
+    padding-top: 0.3rem;
+    padding-bottom: 0.3rem;
+    vertical-align: middle;
+  }
+
+  .text-small {
+    font-size: 0.8rem;
+  }
+
+  /* Badges para tipo */
+  .badge-tipo-tec {
+    background-color: #6c757d; /* gris */
+  }
+  .badge-tipo-bio {
+    background-color: #ffc107; /* amarillo */
+    color: #212529;
+  }
+
+  /* Badges para estado (mapeados a ENUM) */
+  .badge-estado-ingresado {
+    background-color: #0d6efd;
+  }
+  .badge-estado-en_revision {
+    background-color: #fd7e14;
+  }
+  .badge-estado-autorizado {
+    background-color: #198754;
+  }
+  .badge-estado-rechazado {
+    background-color: #dc3545;
+  }
+  .badge-estado-retirado {
+    background-color: #6c757d;
+  }
+
+  /* Badges para condición (operativo/averiado/contaminado/desconocido) */
+  .badge-condicion-operativo {
+    background-color: #198754;
+  }
+  .badge-condicion-averiado {
+    background-color: #dc3545;
+  }
+  .badge-condicion-contaminado {
+    background-color: #6f42c1;
+  }
+  .badge-condicion-desconocido {
+    background-color: #6c757d;
+  }
+</style>
+
+<!-- Encabezado + botón -->
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h1 class="h3 mb-1 fw-bold">
+      <i class="bi bi-laptop text-primary me-2"></i>Equipos externos registrados
+    </h1>
+    <p class="text-muted mb-0">
+      Control de equipos tecnológicos y biomédicos que ingresan temporalmente para mantenimiento o soporte.
+    </p>
+  </div>
+
+  {# AHORA: cualquier usuario logueado puede crear equipos #}
+  {% if is_logged_in() %}
+  <div>
+    <button
+      class="btn btn-sm btn-primary"
+      data-bs-toggle="modal"
+      data-bs-target="#modalNuevoEquipo"
+    >
+      + Nuevo equipo
+    </button>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Toolbar filtros -->
+<section class="toolbar mb-3">
+  <form class="row g-2 align-items-end" method="get" action="{{ url_for('equipos_view') }}">
+    <!-- Filtro tipo -->
+    <div class="col-sm-6 col-md-3">
+      <label class="form-label" for="tipo">Tipo</label>
+      <select
+        class="form-select form-select-sm"
+        id="tipo"
+        name="tipo"
+      >
+        <option value="">Todos</option>
+        {% for t in equipo_tipos %}
+          <option value="{{ t }}" {% if tipo == t %}selected{% endif %}>
+            {% if t == 'tecnologico' %}
+              Tecnológico
+            {% elif t == 'biomedico' %}
+              Biomédico
+            {% else %}
+              {{ t|replace('_', ' ')|capitalize }}
+            {% endif %}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <!-- Filtro estado -->
+    <div class="col-sm-6 col-md-3">
+      <label class="form-label" for="estado">Estado</label>
+      <select
+        class="form-select form-select-sm"
+        id="estado"
+        name="estado"
+      >
+        <option value="">Todos</option>
+        {% for st in equipo_estados %}
+          <option value="{{ st }}" {% if estado == st %}selected{% endif %}>
+            {% if st == 'ingresado' %}
+              Ingresado
+            {% elif st == 'en_revision' %}
+              En revisión
+            {% elif st == 'autorizado' %}
+              Autorizado
+            {% elif st == 'retirado' %}
+              Retirado
+            {% elif st == 'rechazado' %}
+              Rechazado
+            {% else %}
+              {{ st|replace('_',' ')|capitalize }}
+            {% endif %}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <!-- Filtro texto -->
+    <div class="col-sm-12 col-md-4">
+      <label class="form-label" for="q">Buscar (marca, modelo, serie, descripción)</label>
+      <input
+        type="text"
+        class="form-control form-control-sm"
+        id="q"
+        name="q"
+        placeholder="Texto libre..."
+        value="{{ q or '' }}"
+      >
+    </div>
+
+    <!-- Botones -->
+    <div class="col-sm-4 col-md-2">
+      <button type="submit" class="btn btn-sm btn-outline-primary w-100">
+        Filtrar
+      </button>
+    </div>
+    <div class="col-sm-4 col-md-2">
+      <a href="{{ url_for('equipos_view') }}" class="btn btn-sm btn-outline-secondary w-100">
+        Limpiar
+      </a>
+    </div>
+  </form>
+</section>
+
+<!-- Tabla de equipos -->
+<section class="card shadow-sm">
+  <div class="card-body p-2 p-md-3">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h2 class="h6 mb-0">
+        Listado de equipos ({{ equipos|length }})
+      </h2>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th scope="col">Tipo</th>
+            <th scope="col">Categoría</th>
+            <th scope="col">Marca / Modelo</th>
+            <th scope="col">Serie</th>
+            <th scope="col">Empresa</th>
+            <th scope="col">Responsable</th>
+            <th scope="col">Ubicación</th>
+            <th scope="col" class="text-center">Estado</th>
+            <th scope="col" class="text-center">Condición</th>
+            <th scope="col">Registrado por</th>
+            <th scope="col">Autoriza</th>
+            <th scope="col">Doc. ingreso</th>
+            <th scope="col">Observaciones</th>
+            {% if is_logged_in() and current_user() and current_user().get("rol") == "admin" %}
+            <th scope="col" class="text-end">Acciones</th>
+            {% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% if equipos %}
+            {% for e in equipos %}
+              <tr
+                class="equipo-row"
+                data-id="{{ e.id }}"
+                data-tipo="{{ e.tipo or '' }}"
+                data-categoria="{{ e.categoria or '' }}"
+                data-marca="{{ e.marca or '' }}"
+                data-modelo="{{ e.modelo or '' }}"
+                data-serie="{{ e.serie or '' }}"
+                data-descripcion="{{ e.descripcion or '' }}"
+                data-doc_ingreso="{{ e.doc_ingreso or '' }}"
+                data-empresa_id="{{ e.empresa_id }}"
+                data-responsable_id="{{ e.responsable_entrega_id }}"
+                data-ubicacion_id="{{ e.ubicacion_id }}"
+                data-usuario_autoriza_id="{{ e.usuario_autoriza_id or '' }}"
+                data-estado="{{ e.estado or '' }}"
+                data-condicion="{{ e.condicion or '' }}"
+                data-observaciones="{{ e.observaciones or '' }}"
+              >
+                <td>
+                  {% if e.tipo == 'tecnologico' %}
+                    <span class="badge badge-tipo-tec">Tecnológico</span>
+                  {% elif e.tipo == 'biomedico' %}
+                    <span class="badge badge-tipo-bio">Biomédico</span>
+                  {% else %}
+                    <span class="badge text-bg-secondary">{{ e.tipo or 'N/D' }}</span>
+                  {% endif %}
+                </td>
+                <td class="text-small">
+                  {{ e.categoria or '—' }}
+                </td>
+                <td class="text-small">
+                  <strong>{{ e.marca or '—' }}</strong>
+                  {% if e.modelo %}
+                    / {{ e.modelo }}
+                  {% endif %}
+                </td>
+                <td class="text-small">
+                  {{ e.serie or '—' }}
+                </td>
+                <td class="text-small">
+                  {% if e.empresa_nombre %}
+                    {{ e.empresa_nombre }}
+                  {% else %}
+                    {% set emp = empresas | selectattr('id', 'equalto', e.empresa_id) | list %}
+                    {% if emp and emp[0].nombre %}
+                      {{ emp[0].nombre }}
+                    {% else %}
+                      ID {{ e.empresa_id }}
+                    {% endif %}
+                  {% endif %}
+                </td>
+                <td class="text-small">
+                  {% if e.responsable_nombre %}
+                    {{ e.responsable_nombre }}
+                  {% else %}
+                    {% set resp = responsables | selectattr('id', 'equalto', e.responsable_entrega_id) | list %}
+                    {% if resp and resp[0].nombre %}
+                      {{ resp[0].nombre }}
+                    {% else %}
+                      ID {{ e.responsable_entrega_id }}
+                    {% endif %}
+                  {% endif %}
+                </td>
+                <td class="text-small">
+                  {% if e.ubicacion_nombre %}
+                    {{ e.ubicacion_nombre }}
+                  {% else %}
+                    {% set ubi = ubicaciones | selectattr('id', 'equalto', e.ubicacion_id) | list %}
+                    {% if ubi and ubi[0].nombre %}
+                      {{ ubi[0].nombre }}
+                    {% else %}
+                      ID {{ e.ubicacion_id }}
+                    {% endif %}
+                  {% endif %}
+                </td>
+                <td class="text-center">
+                  {% set st = e.estado or '' %}
+                  {% if st == 'ingresado' %}
+                    <span class="badge badge-estado-ingresado">Ingresado</span>
+                  {% elif st == 'en_revision' %}
+                    <span class="badge badge-estado-en_revision">En revisión</span>
+                  {% elif st == 'autorizado' %}
+                    <span class="badge badge-estado-autorizado">Autorizado</span>
+                  {% elif st == 'retirado' %}
+                    <span class="badge badge-estado-retirado">Retirado</span>
+                  {% elif st == 'rechazado' %}
+                    <span class="badge badge-estado-rechazado">Rechazado</span>
+                  {% else %}
+                    <span class="badge text-bg-secondary">{{ st or 'N/D' }}</span>
+                  {% endif %}
+                </td>
+
+                <td class="text-center">
+                  {% set cond = e.condicion or 'desconocido' %}
+                  {% if cond == 'operativo' %}
+                    <span class="badge badge-condicion-operativo">Operativo</span>
+                  {% elif cond == 'averiado' %}
+                    <span class="badge badge-condicion-averiado">Averiado</span>
+                  {% elif cond == 'contaminado' %}
+                    <span class="badge badge-condicion-contaminado">Contaminado</span>
+                  {% else %}
+                    <span class="badge badge-condicion-desconocido">Desconocido</span>
+                  {% endif %}
+                </td>
+
+                <td class="text-small">
+                  {% if e.registrado_por_nombre %}
+                    {{ e.registrado_por_nombre }}
+                  {% else %}
+                    {% set ureg = usuarios | selectattr('id', 'equalto', e.registrado_por_id) | list %}
+                    {% if ureg and ureg[0].nombre_completo %}
+                      {{ ureg[0].nombre_completo }}
+                    {% elif ureg and ureg[0].username %}
+                      {{ ureg[0].username }}
+                    {% else %}
+                      ID {{ e.registrado_por_id or 'N/D' }}
+                    {% endif %}
+                  {% endif %}
+                </td>
+                <td class="text-small">
+                  {% if e.usuario_autoriza_nombre %}
+                    {{ e.usuario_autoriza_nombre }}
+                  {% elif e.usuario_autoriza_id %}
+                    {% set uaut = usuarios | selectattr('id', 'equalto', e.usuario_autoriza_id) | list %}
+                    {% if uaut and uaut[0].nombre_completo %}
+                      {{ uaut[0].nombre_completo }}
+                    {% elif uaut and uaut[0].username %}
+                      {{ uaut[0].username }}
+                    {% else %}
+                      ID {{ e.usuario_autoriza_id }}
+                    {% endif %}
+                  {% else %}
+                    <span class="text-muted">—</span>
+                  {% endif %}
+                </td>
+
+                <td class="text-small">
+                  {% if e.doc_ingreso %}
+                    <a
+                      href="{{ APP1_URL }}{{ e.doc_ingreso }}"
+                      target="_blank"
+                      class="btn btn-sm btn-outline-secondary"
+                    >
+                      Ver doc.
+                    </a>
+                  {% else %}
+                    <span class="text-muted">—</span>
+                  {% endif %}
+                </td>
+
+                <td class="text-small">
+                  {{ e.observaciones or '—' }}
+                </td>
+
+                {% if is_logged_in() and current_user() and current_user().get("rol") == "admin" %}
+                <td class="text-end">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-primary me-1 btn-edit-equipo"
+                    data-bs-toggle="modal"
+                    data-bs-target="#modalEditarEquipo"
+                  >
+                    Editar
+                  </button>
+
+                  <form
+                    method="post"
+                    action="{{ url_for('equipos_delete', eid=e.id) }}"
+                    class="d-inline form-delete-equipo"
+                  >
+                    <button
+                      type="submit"
+                      class="btn btn-sm btn-outline-danger btn-delete-equipo"
+                      data-serie="{{ e.serie or '' }}"
+                      data-marca="{{ e.marca or '' }}"
+                      data-modelo="{{ e.modelo or '' }}"
+                    >
+                      Eliminar
+                    </button>
+                  </form>
+                </td>
+                {% endif %}
+              </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td
+                colspan="{% if is_logged_in() and current_user() and current_user().get('rol') == 'admin' %}14{% else %}13{% endif %}"
+                class="text-center text-muted py-3"
+              >
+                No se encontraron equipos con el filtro actual.
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+{# =========================
+   MODAL: NUEVO EQUIPO
+   Visible para cualquier usuario logueado
+   ========================= #}
+{% if is_logged_in() %}
+<div class="modal fade" id="modalNuevoEquipo" tabindex="-1" aria-labelledby="modalNuevoEquipoLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <form method="post" action="{{ url_for('equipos_create') }}" enctype="multipart/form-data">
+
+        <div class="modal-header">
+          <h5 class="modal-title" id="modalNuevoEquipoLabel">Nuevo equipo externo</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-2">
+            <!-- Tipo y categoría -->
+            <div class="col-md-4">
+              <label class="form-label" for="new_tipo">Tipo *</label>
+              <select
+                class="form-select form-select-sm"
+                id="new_tipo"
+                name="tipo"
+                required
+              >
+                <option value="">Seleccione...</option>
+                {% for t in equipo_tipos %}
+                  <option value="{{ t }}">
+                    {% if t == 'tecnologico' %}
+                      Tecnológico
+                    {% elif t == 'biomedico' %}
+                      Biomédico
+                    {% else %}
+                      {{ t|replace('_',' ')|capitalize }}
+                    {% endif %}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="new_categoria">Categoría *</label>
+              <select
+                class="form-select form-select-sm"
+                id="new_categoria"
+                name="categoria"
+                required
+              >
+                <option value="">Seleccione...</option>
+                {% for c in equipo_categorias %}
+                  <option value="{{ c }}">
+                    {{ c|replace('_',' ')|capitalize }}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="new_doc_ingreso">Documento de ingreso</label>
+              <input
+                type="file"
+                class="form-control form-control-sm"
+                id="new_doc_ingreso_file"
+                name="doc_ingreso_file"
+              >
+              <small class="text-muted" style="font-size: 0.75rem;">
+                Puedes adjuntar el archivo de soporte (pdf, png, jpg, jpeg).
+              </small>
+            </div>
+
+            <!-- Marca / modelo / serie -->
+            <div class="col-md-4">
+              <label class="form-label" for="new_marca">Marca</label>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                id="new_marca"
+                name="marca"
+              >
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="new_modelo">Modelo</label>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                id="new_modelo"
+                name="modelo"
+              >
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="new_serie">Serie</label>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                id="new_serie"
+                name="serie"
+              >
+            </div>
+
+            <!-- Empresa / Responsable / Ubicación -->
+            <div class="col-md-4">
+              <label class="form-label" for="new_empresa_id">Empresa *</label>
+              <select
+                class="form-select form-select-sm"
+                id="new_empresa_id"
+                name="empresa_id"
+                required
+              >
+                <option value="">Seleccione...</option>
+                {% for emp in empresas %}
+                  <option value="{{ emp.id }}">{{ emp.nombre }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="new_responsable_id">Responsable entrega *</label>
+              <select
+                class="form-select form-select-sm"
+                id="new_responsable_id"
+                name="responsable_entrega_id"
+                required
+              >
+                <option value="">Seleccione...</option>
+                {% for r in responsables %}
+                  <option value="{{ r.id }}">{{ r.nombre }} ({{ r.documento }})</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="new_ubicacion_id">Ubicación *</label>
+              <select
+                class="form-select form-select-sm"
+                id="new_ubicacion_id"
+                name="ubicacion_id"
+                required
+              >
+                <option value="">Seleccione...</option>
+                {% for u in ubicaciones %}
+                  <option value="{{ u.id }}">{{ u.nombre }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <!-- Usuario autoriza -->
+            <div class="col-md-6">
+              <label class="form-label" for="new_usuario_autoriza_id">Usuario que autoriza (opcional)</label>
+              <select
+                class="form-select form-select-sm"
+                id="new_usuario_autoriza_id"
+                name="usuario_autoriza_id"
+              >
+                <option value="">Sin asignar</option>
+                {% for u in usuarios %}
+                  <option value="{{ u.id }}">
+                    {{ u.nombre_completo or u.username }} ({{ u.rol }})
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <!-- Estado / condición -->
+            <div class="col-md-3">
+              <label class="form-label" for="new_estado">Estado</label>
+              <select
+                class="form-select form-select-sm"
+                id="new_estado"
+                name="estado"
+              >
+                {% for st in equipo_estados %}
+                  <option value="{{ st }}" {% if st == 'ingresado' %}selected{% endif %}>
+                    {% if st == 'ingresado' %}
+                      Ingresado
+                    {% elif st == 'en_revision' %}
+                      En revisión
+                    {% elif st == 'autorizado' %}
+                      Autorizado
+                    {% elif st == 'retirado' %}
+                      Retirado
+                    {% elif st == 'rechazado' %}
+                      Rechazado
+                    {% else %}
+                      {{ st|replace('_',' ')|capitalize }}
+                    {% endif %}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="new_condicion">Condición</label>
+              <select
+                class="form-select form-select-sm"
+                id="new_condicion"
+                name="condicion"
+              >
+                {% for c in equipo_condiciones %}
+                  <option value="{{ c }}" {% if c == 'desconocido' %}selected{% endif %}>
+                    {% if c == 'operativo' %}
+                      Operativo
+                    {% elif c == 'averiado' %}
+                      Averiado
+                    {% elif c == 'contaminado' %}
+                      Contaminado
+                    {% elif c == 'desconocido' %}
+                      Desconocido
+                    {% else %}
+                      {{ c|replace('_',' ')|capitalize }}
+                    {% endif %}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <!-- Descripción / observaciones -->
+            <div class="col-12">
+              <label class="form-label" for="new_descripcion">Descripción</label>
+              <textarea
+                class="form-control form-control-sm"
+                id="new_descripcion"
+                name="descripcion"
+                rows="2"
+              ></textarea>
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="new_observaciones">Observaciones</label>
+              <textarea
+                class="form-control form-control-sm"
+                id="new_observaciones"
+                name="observaciones"
+                rows="2"
+              ></textarea>
+            </div>
+          </div>
+
+          <p class="text-muted mt-2 mb-0" style="font-size: 0.8rem;">
+            Campos marcados con * son obligatorios. El usuario que registra se toma automáticamente de la sesión.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">
+            Cancelar
+          </button>
+          <button type="submit" class="btn btn-sm btn-primary">
+            Guardar equipo
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{# =========================
+   MODAL: EDITAR EQUIPO
+   Solo visible para admin
+   ========================= #}
+{% if is_logged_in() and current_user() and current_user().get("rol") == "admin" %}
+<div class="modal fade" id="modalEditarEquipo" tabindex="-1" aria-labelledby="modalEditarEquipoLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <form method="post" id="formEditarEquipo" enctype="multipart/form-data">
+
+        <div class="modal-header">
+          <h5 class="modal-title" id="modalEditarEquipoLabel">Editar equipo externo</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="edit_equipo_id">
+
+          <div class="row g-2">
+            <!-- Tipo y categoría -->
+            <div class="col-md-4">
+              <label class="form-label" for="edit_tipo">Tipo</label>
+              <select
+                class="form-select form-select-sm"
+                id="edit_tipo"
+                name="tipo"
+              >
+                <option value="">(sin cambio)</option>
+                {% for t in equipo_tipos %}
+                  <option value="{{ t }}">
+                    {% if t == 'tecnologico' %}
+                      Tecnológico
+                    {% elif t == 'biomedico' %}
+                      Biomédico
+                    {% else %}
+                      {{ t|replace('_',' ')|capitalize }}
+                    {% endif %}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="edit_categoria">Categoría</label>
+              <select
+                class="form-select form-select-sm"
+                id="edit_categoria"
+                name="categoria"
+              >
+                <option value="">(sin cambio)</option>
+                {% for c in equipo_categorias %}
+                  <option value="{{ c }}">
+                    {{ c|replace('_',' ')|capitalize }}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="edit_doc_ingreso">Documento de ingreso</label>
+              <input
+                type="text"
+                class="form-control form-control-sm mb-1"
+                id="edit_doc_ingreso"
+                name="doc_ingreso"
+              >
+              <input
+                type="file"
+                class="form-control form-control-sm"
+                id="edit_doc_ingreso_file"
+                name="doc_ingreso_file"
+              >
+              <small class="text-muted" style="font-size: 0.75rem;">
+                Si adjuntas un nuevo archivo, se actualizará el documento de ingreso.
+              </small>
+            </div>
+
+            <!-- Marca / modelo / serie -->
+            <div class="col-md-4">
+              <label class="form-label" for="edit_marca">Marca</label>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                id="edit_marca"
+                name="marca"
+              >
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="edit_modelo">Modelo</label>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                id="edit_modelo"
+                name="modelo"
+              >
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="edit_serie">Serie</label>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                id="edit_serie"
+                name="serie"
+              >
+            </div>
+
+            <!-- Empresa / Responsable / Ubicación -->
+            <div class="col-md-4">
+              <label class="form-label" for="edit_empresa_id">Empresa</label>
+              <select
+                class="form-select form-select-sm"
+                id="edit_empresa_id"
+                name="empresa_id"
+              >
+                <option value="">(sin cambio)</option>
+                {% for emp in empresas %}
+                  <option value="{{ emp.id }}">{{ emp.nombre }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="edit_responsable_id">Responsable entrega</label>
+              <select
+                class="form-select form-select-sm"
+                id="edit_responsable_id"
+                name="responsable_entrega_id"
+              >
+                <option value="">(sin cambio)</option>
+                {% for r in responsables %}
+                  <option value="{{ r.id }}">{{ r.nombre }} ({{ r.documento }})</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="edit_ubicacion_id">Ubicación</label>
+              <select
+                class="form-select form-select-sm"
+                id="edit_ubicacion_id"
+                name="ubicacion_id"
+              >
+                <option value="">(sin cambio)</option>
+                {% for u in ubicaciones %}
+                  <option value="{{ u.id }}">{{ u.nombre }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <!-- Usuario autoriza -->
+            <div class="col-md-6">
+              <label class="form-label" for="edit_usuario_autoriza_id">Usuario que autoriza</label>
+              <select
+                class="form-select form-select-sm"
+                id="edit_usuario_autoriza_id"
+                name="usuario_autoriza_id"
+              >
+                <option value="">(sin cambio)</option>
+                {% for u in usuarios %}
+                  <option value="{{ u.id }}">
+                    {{ u.nombre_completo or u.username }} ({{ u.rol }})
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <!-- Estado / condición -->
+            <div class="col-md-3">
+              <label class="form-label" for="edit_estado">Estado</label>
+              <select
+                class="form-select form-select-sm"
+                id="edit_estado"
+                name="estado"
+              >
+                <option value="">(sin cambio)</option>
+                {% for st in equipo_estados %}
+                  <option value="{{ st }}">
+                    {% if st == 'ingresado' %}
+                      Ingresado
+                    {% elif st == 'en_revision' %}
+                      En revisión
+                    {% elif st == 'autorizado' %}
+                      Autorizado
+                    {% elif st == 'retirado' %}
+                      Retirado
+                    {% elif st == 'rechazado' %}
+                      Rechazado
+                    {% else %}
+                      {{ st|replace('_',' ')|capitalize }}
+                    {% endif %}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="edit_condicion">Condición</label>
+              <select
+                class="form-select form-select-sm"
+                id="edit_condicion"
+                name="condicion"
+              >
+                <option value="">(sin cambio)</option>
+                {% for c in equipo_condiciones %}
+                  <option value="{{ c }}">
+                    {% if c == 'operativo' %}
+                      Operativo
+                    {% elif c == 'averiado' %}
+                      Averiado
+                    {% elif c == 'contaminado' %}
+                      Contaminado
+                    {% elif c == 'desconocido' %}
+                      Desconocido
+                    {% else %}
+                      {{ c|replace('_',' ')|capitalize }}
+                    {% endif %}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <!-- Descripción / observaciones -->
+            <div class="col-12">
+              <label class="form-label" for="edit_descripcion">Descripción</label>
+              <textarea
+                class="form-control form-control-sm"
+                id="edit_descripcion"
+                name="descripcion"
+                rows="2"
+              ></textarea>
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="edit_observaciones">Observaciones</label>
+              <textarea
+                class="form-control form-control-sm"
+                id="edit_observaciones"
+                name="observaciones"
+                rows="2"
+              ></textarea>
+            </div>
+          </div>
+
+          <p class="text-muted mt-2 mb-0" style="font-size: 0.8rem;">
+            Solo ajusta los campos que necesites modificar y guarda los cambios.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">
+            Cancelar
+          </button>
+          <button type="submit" class="btn btn-sm btn-primary">
+            Guardar cambios
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_scripts %}
+{% if is_logged_in() and current_user() and current_user().get("rol") == "admin" %}
+<script>
+  (function () {
+    // Base URL para editar: /equipos/<id>/edit
+    const editarBaseUrl = "{{ url_for('equipos_edit', eid=0).replace('0/edit', '') }}";
+
+    const modalEditar = document.getElementById('modalEditarEquipo');
+    const formEditar = document.getElementById('formEditarEquipo');
+
+    if (modalEditar && formEditar) {
+      modalEditar.addEventListener('show.bs.modal', function (event) {
+        const button = event.relatedTarget;
+        if (!button) return;
+
+        const row = button.closest('.equipo-row');
+        if (!row) return;
+
+        const id = row.dataset.id;
+        const tipo = row.dataset.tipo || '';
+        const categoria = row.dataset.categoria || '';
+        const marca = row.dataset.marca || '';
+        const modelo = row.dataset.modelo || '';
+        const serie = row.dataset.serie || '';
+        const descripcion = row.dataset.descripcion || '';
+        const docIngreso = row.dataset.doc_ingreso || '';
+        const empresaId = row.dataset.empresa_id || '';
+        const responsableId = row.dataset.responsable_id || '';
+        const ubicacionId = row.dataset.ubicacion_id || '';
+        const usuarioAutorizaId = row.dataset.usuario_autoriza_id || '';
+        const estado = row.dataset.estado || '';
+        const condicion = row.dataset.condicion || '';
+        const observaciones = row.dataset.observaciones || '';
+
+        document.getElementById('edit_equipo_id').value = id;
+
+        document.getElementById('edit_tipo').value = tipo || '';
+        document.getElementById('edit_categoria').value = categoria || '';
+        document.getElementById('edit_marca').value = marca;
+        document.getElementById('edit_modelo').value = modelo;
+        document.getElementById('edit_serie').value = serie;
+        document.getElementById('edit_descripcion').value = descripcion;
+        document.getElementById('edit_doc_ingreso').value = docIngreso;
+        document.getElementById('edit_observaciones').value = observaciones;
+
+        const selEmp = document.getElementById('edit_empresa_id');
+        if (selEmp) selEmp.value = empresaId || '';
+
+        const selResp = document.getElementById('edit_responsable_id');
+        if (selResp) selResp.value = responsableId || '';
+
+        const selUbi = document.getElementById('edit_ubicacion_id');
+        if (selUbi) selUbi.value = ubicacionId || '';
+
+        const selUserAut = document.getElementById('edit_usuario_autoriza_id');
+        if (selUserAut) selUserAut.value = usuarioAutorizaId || '';
+
+        const selEstado = document.getElementById('edit_estado');
+        if (selEstado) selEstado.value = estado || '';
+
+        const selCond = document.getElementById('edit_condicion');
+        if (selCond) selCond.value = condicion || '';
+
+        formEditar.action = editarBaseUrl + id + "/edit";
+      });
+    }
+
+    // Confirmación para eliminar
+    const deleteForms = document.querySelectorAll('.form-delete-equipo');
+    deleteForms.forEach(function (form) {
+      form.addEventListener('submit', function (e) {
+        const btn = form.querySelector('.btn-delete-equipo');
+        const marca = btn ? btn.getAttribute('data-marca') : '';
+        const modelo = btn ? btn.getAttribute('data-modelo') : '';
+        const serie = btn ? btn.getAttribute('data-serie') : '';
+
+        const label = (marca || modelo || serie)
+          ? (marca + " " + modelo + (serie ? " / " + serie : ""))
+          : "este equipo";
+
+        const confirmar = confirm(
+          "¿Seguro que deseas eliminar el equipo: " + label + "?"
+        );
+        if (!confirmar) {
+          e.preventDefault();
+        }
+      });
+    });
+  })();
+</script>
+{% endif %}
+{% endblock %}

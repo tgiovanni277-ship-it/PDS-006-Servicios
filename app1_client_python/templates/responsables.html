@@ -1,0 +1,483 @@
+{% extends "base.html" %}
+{% block title %}Responsables de entrega | Cliente HSRT{% endblock %}
+
+{% block content %}
+
+<style>
+  /* Ajustes suaves solo para esta vista */
+  .toolbar .form-label {
+    font-size: 0.8rem;
+    margin-bottom: 0.15rem;
+  }
+
+  .table-sm th,
+  .table-sm td {
+    padding-top: 0.3rem;
+    padding-bottom: 0.3rem;
+    vertical-align: middle;
+  }
+
+  .text-small {
+    font-size: 0.8rem;
+  }
+</style>
+
+<!-- Encabezado + botón -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h1 class="h4 mb-1">Responsables de entrega</h1>
+    <p class="text-muted mb-0 small">
+      Personas de contacto que entregan equipos tecnológicos o biomédicos desde cada empresa externa.
+    </p>
+  </div>
+
+  {% if is_logged_in() and current_user() and current_user().get("rol") == "admin" %}
+  <div>
+    <button
+      class="btn btn-primary btn-sm"
+      data-bs-toggle="modal"
+      data-bs-target="#modalNuevoResponsable">
+      + Nuevo responsable
+    </button>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Toolbar filtros -->
+<section class="toolbar mb-3">
+  <form class="row g-2 align-items-end" method="get" action="{{ url_for('responsables_view') }}">
+    <div class="col-sm-6 col-md-4 col-lg-3">
+      <label class="form-label" for="q">Buscar por nombre</label>
+      <input
+        type="text"
+        class="form-control form-control-sm"
+        id="q"
+        name="q"
+        placeholder="Nombre del responsable..."
+        value="{{ q or '' }}"
+      >
+    </div>
+    <div class="col-sm-6 col-md-4 col-lg-3">
+      <label class="form-label" for="documento">Documento</label>
+      <input
+        type="text"
+        class="form-control form-control-sm"
+        id="documento"
+        name="documento"
+        placeholder="Documento exacto..."
+        value="{{ documento or '' }}"
+      >
+    </div>
+    <div class="col-sm-3 col-md-2">
+      <button type="submit" class="btn btn-sm btn-outline-primary w-100">
+        Filtrar
+      </button>
+    </div>
+    <div class="col-sm-3 col-md-2">
+      <a href="{{ url_for('responsables_view') }}" class="btn btn-sm btn-outline-secondary w-100">
+        Limpiar
+      </a>
+    </div>
+  </form>
+</section>
+
+<!-- Tabla de responsables -->
+<section class="card shadow-sm">
+  <div class="card-body p-2 p-md-3">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h2 class="h6 mb-0">
+        Listado de responsables ({{ responsables|length }})
+      </h2>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th scope="col">Documento</th>
+            <th scope="col">Nombre</th>
+            <th scope="col">Teléfono</th>
+            <th scope="col">Email</th>
+            <th scope="col">Empresa</th>
+            <th scope="col">Observaciones</th>
+            <th scope="col" class="text-center">Estado</th>
+            {% if is_logged_in() and current_user() and current_user().get("rol") == "admin" %}
+            <th scope="col" class="text-end">Acciones</th>
+            {% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% if responsables %}
+            {% for r in responsables %}
+              <tr
+                class="responsable-row"
+                data-id="{{ r.id }}"
+                data-documento="{{ r.documento }}"
+                data-nombre="{{ r.nombre }}"
+                data-telefono="{{ r.telefono or '' }}"
+                data-email="{{ r.email or '' }}"
+                data-empresa_id="{{ r.empresa_id }}"
+                data-observaciones="{{ r.observaciones or '' }}"
+                data-activo="{{ '1' if r.activo else '0' }}"
+              >
+                <td>{{ r.documento }}</td>
+                <td>{{ r.nombre }}</td>
+                <td>{{ r.telefono or '—' }}</td>
+                <td>
+                  {% if r.email %}
+                    <a href="mailto:{{ r.email }}" class="text-decoration-none">{{ r.email }}</a>
+                  {% else %}
+                    <span class="text-muted">—</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if r.empresa_nombre %}
+                    {{ r.empresa_nombre }}
+                  {% else %}
+                    {% set emp = empresas | selectattr('id', 'equalto', r.empresa_id) | list %}
+                    {% if emp and emp[0].nombre %}
+                      {{ emp[0].nombre }}
+                    {% else %}
+                      ID {{ r.empresa_id }}
+                    {% endif %}
+                  {% endif %}
+                </td>
+                <td class="text-small">
+                  {{ r.observaciones or '—' }}
+                </td>
+                <td class="text-center">
+                  {% if r.activo %}
+                    <span class="badge bg-success">Activo</span>
+                  {% else %}
+                    <span class="badge bg-secondary">Inactivo</span>
+                  {% endif %}
+                </td>
+
+                {% if is_logged_in() and current_user() and current_user().get("rol") == "admin" %}
+                <td class="text-end">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-primary me-1 btn-edit-responsable"
+                    data-bs-toggle="modal"
+                    data-bs-target="#modalEditarResponsable"
+                  >
+                    Editar
+                  </button>
+
+                  <form
+                    method="post"
+                    action="{{ url_for('responsables_delete', rid=r.id) }}"
+                    class="d-inline form-delete-responsable"
+                  >
+                    <button
+                      type="submit"
+                      class="btn btn-sm btn-outline-danger btn-delete-responsable"
+                      data-nombre="{{ r.nombre }}"
+                    >
+                      Eliminar
+                    </button>
+                  </form>
+                </td>
+                {% endif %}
+              </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="8" class="text-center text-muted py-3">
+                No se encontraron responsables con el filtro actual.
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+{% if is_logged_in() and current_user() and current_user().get("rol") == "admin" %}
+
+<!-- =========================
+     MODAL: NUEVO RESPONSABLE
+     ========================= -->
+<div class="modal fade" id="modalNuevoResponsable" tabindex="-1" aria-labelledby="modalNuevoResponsableLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <form method="post" action="{{ url_for('responsables_create') }}">
+        <div class="modal-header">
+          <h5 class="modal-title" id="modalNuevoResponsableLabel">Nuevo responsable de entrega</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-2">
+            <div class="col-md-4">
+              <label class="form-label" for="new_documento">Documento *</label>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                id="new_documento"
+                name="documento"
+                required
+              >
+            </div>
+            <div class="col-md-8">
+              <label class="form-label" for="new_nombre">Nombre completo *</label>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                id="new_nombre"
+                name="nombre"
+                required
+              >
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label" for="new_telefono">Teléfono</label>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                id="new_telefono"
+                name="telefono"
+              >
+            </div>
+            <div class="col-md-8">
+              <label class="form-label" for="new_email">Email</label>
+              <input
+                type="email"
+                class="form-control form-control-sm"
+                id="new_email"
+                name="email"
+              >
+            </div>
+
+            <div class="col-12">
+              <label class="form-label" for="new_empresa_id">Empresa *</label>
+              <select
+                class="form-select form-select-sm"
+                id="new_empresa_id"
+                name="empresa_id"
+                required
+              >
+                <option value="">Seleccione empresa...</option>
+                {% for e in empresas %}
+                  <option value="{{ e.id }}">{{ e.nombre }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-12">
+              <label class="form-label" for="new_observaciones">Observaciones</label>
+              <textarea
+                class="form-control form-control-sm"
+                id="new_observaciones"
+                name="observaciones"
+                rows="2"
+              ></textarea>
+            </div>
+
+            <div class="col-12">
+              <div class="form-check mt-2">
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  id="new_activo"
+                  name="activo"
+                  checked
+                >
+                <label class="form-check-label" for="new_activo">
+                  Responsable activo
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <p class="text-muted mt-2 mb-0" style="font-size: 0.8rem;">
+            Los campos marcados con * son obligatorios.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">
+            Cancelar
+          </button>
+          <button type="submit" class="btn btn-sm btn-primary">
+            Guardar responsable
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- =========================
+     MODAL: EDITAR RESPONSABLE
+     ========================= -->
+<div class="modal fade" id="modalEditarResponsable" tabindex="-1" aria-labelledby="modalEditarResponsableLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <form method="post" id="formEditarResponsable">
+        <div class="modal-header">
+          <h5 class="modal-title" id="modalEditarResponsableLabel">Editar responsable de entrega</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="edit_responsable_id">
+
+          <div class="row g-2">
+            <div class="col-md-4">
+              <label class="form-label" for="edit_documento">Documento</label>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                id="edit_documento"
+                name="documento"
+              >
+            </div>
+            <div class="col-md-8">
+              <label class="form-label" for="edit_nombre">Nombre completo</label>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                id="edit_nombre"
+                name="nombre"
+              >
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label" for="edit_telefono">Teléfono</label>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                id="edit_telefono"
+                name="telefono"
+              >
+            </div>
+            <div class="col-md-8">
+              <label class="form-label" for="edit_email">Email</label>
+              <input
+                type="email"
+                class="form-control form-control-sm"
+                id="edit_email"
+                name="email"
+              >
+            </div>
+
+            <div class="col-12">
+              <label class="form-label" for="edit_empresa_id">Empresa</label>
+              <select
+                class="form-select form-select-sm"
+                id="edit_empresa_id"
+                name="empresa_id"
+              >
+                <option value="">Seleccione empresa...</option>
+                {% for e in empresas %}
+                  <option value="{{ e.id }}">{{ e.nombre }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-12">
+              <label class="form-label" for="edit_observaciones">Observaciones</label>
+              <textarea
+                class="form-control form-control-sm"
+                id="edit_observaciones"
+                name="observaciones"
+                rows="2"
+              ></textarea>
+            </div>
+
+            <div class="col-12">
+              <div class="form-check mt-2">
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  id="edit_activo"
+                  name="activo"
+                >
+                <label class="form-check-label" for="edit_activo">
+                  Responsable activo
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <p class="text-muted mt-2 mb-0" style="font-size: 0.8rem;">
+            Ajusta los datos necesarios y guarda los cambios.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">
+            Cancelar
+          </button>
+          <button type="submit" class="btn btn-sm btn-primary">
+            Guardar cambios
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% if is_logged_in() and current_user() and current_user().get("rol") == "admin" %}
+<script>
+  (function () {
+    // Base URL para editar: /responsables/<id>/edit
+    const editarBaseUrl = "{{ url_for('responsables_edit', rid=0).replace('0/edit', '') }}";
+
+    const modalEditar = document.getElementById('modalEditarResponsable');
+    const formEditar = document.getElementById('formEditarResponsable');
+
+    if (modalEditar && formEditar) {
+      modalEditar.addEventListener('show.bs.modal', function (event) {
+        const button = event.relatedTarget;
+        if (!button) return;
+
+        const row = button.closest('.responsable-row');
+        if (!row) return;
+
+        const id = row.dataset.id;
+        const documento = row.dataset.documento || '';
+        const nombre = row.dataset.nombre || '';
+        const telefono = row.dataset.telefono || '';
+        const email = row.dataset.email || '';
+        const empresaId = row.dataset.empresa_id || '';
+        const observaciones = row.dataset.observaciones || '';
+        const activo = row.dataset.activo === '1';
+
+        document.getElementById('edit_responsable_id').value = id;
+        document.getElementById('edit_documento').value = documento;
+        document.getElementById('edit_nombre').value = nombre;
+        document.getElementById('edit_telefono').value = telefono;
+        document.getElementById('edit_email').value = email;
+        document.getElementById('edit_observaciones').value = observaciones;
+        document.getElementById('edit_activo').checked = activo;
+
+        const selectEmp = document.getElementById('edit_empresa_id');
+        if (selectEmp && empresaId) {
+          selectEmp.value = empresaId;
+        } else if (selectEmp) {
+          selectEmp.value = '';
+        }
+
+        formEditar.action = editarBaseUrl + id + "/edit";
+      });
+    }
+
+    // Confirmación para eliminar
+    const deleteForms = document.querySelectorAll('.form-delete-responsable');
+    deleteForms.forEach(function (form) {
+      form.addEventListener('submit', function (e) {
+        const btn = form.querySelector('.btn-delete-responsable');
+        const nombre = btn ? btn.getAttribute('data-nombre') : '';
+        const confirmar = confirm(
+          "¿Seguro que deseas eliminar al responsable: " + (nombre || "este responsable") + "?"
+        );
+        if (!confirmar) {
+          e.preventDefault();
+        }
+      });
+    });
+  })();
+</script>
+{% endif %}
+
+{% endblock %}

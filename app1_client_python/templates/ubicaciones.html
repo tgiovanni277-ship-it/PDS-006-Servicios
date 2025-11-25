@@ -1,0 +1,339 @@
+{% extends "base.html" %}
+{% block title %}Ubicaciones | Cliente HSRT{% endblock %}
+
+{% block content %}
+
+
+
+<style>
+  /* Ajustes suaves solo para esta vista */
+  .toolbar .form-label {
+    font-size: 0.8rem;
+    margin-bottom: 0.15rem;
+  }
+
+  .table-sm th,
+  .table-sm td {
+    padding-top: 0.3rem;
+    padding-bottom: 0.3rem;
+    vertical-align: middle;
+  }
+</style>
+
+<!-- Encabezado + botón -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h1 class="h4 mb-1">Ubicaciones</h1>
+    <p class="text-muted mb-0 small">
+      Catálogo de ubicaciones hospitalarias y áreas de servicio para asociar los ingresos de equipos externos.
+    </p>
+  </div>
+
+  {% if is_logged_in() and current_user() and current_user().get("rol") == "admin" %}
+  <div>
+    <button
+      class="btn btn-primary btn-sm"
+      data-bs-toggle="modal"
+      data-bs-target="#modalNuevaUbicacion">
+      + Nueva ubicación
+    </button>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Toolbar de filtros -->
+<section class="toolbar mb-3">
+  <form class="row g-2 align-items-end" method="get" action="{{ url_for('ubicaciones_view') }}">
+    <div class="col-sm-6 col-md-4 col-lg-3">
+      <label class="form-label" for="q">Buscar</label>
+      <input
+        type="text"
+        class="form-control form-control-sm"
+        id="q"
+        name="q"
+        placeholder="Nombre o código..."
+        value="{{ q or '' }}"
+      >
+    </div>
+    <div class="col-sm-3 col-md-2">
+      <button type="submit" class="btn btn-sm btn-outline-primary w-100">
+        Filtrar
+      </button>
+    </div>
+    <div class="col-sm-3 col-md-2">
+      <a href="{{ url_for('ubicaciones_view') }}" class="btn btn-sm btn-outline-secondary w-100">
+        Limpiar
+      </a>
+    </div>
+  </form>
+</section>
+
+<!-- Tabla de ubicaciones -->
+<section class="card shadow-sm">
+  <div class="card-body p-2 p-md-3">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h2 class="h6 mb-0">Listado de ubicaciones ({{ ubicaciones|length }})</h2>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th scope="col">Código</th>
+            <th scope="col">Nombre</th>
+            <th scope="col">Descripción</th>
+            <th scope="col" class="text-center">Estado</th>
+            {% if is_logged_in() and current_user() and current_user().get("rol") == "admin" %}
+            <th scope="col" class="text-end">Acciones</th>
+            {% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% if ubicaciones %}
+            {% for u in ubicaciones %}
+              <tr
+                class="ubicacion-row"
+                data-id="{{ u.id }}"
+                data-codigo="{{ u.codigo }}"
+                data-nombre="{{ u.nombre }}"
+                data-descripcion="{{ u.descripcion or '' }}"
+                data-activo="{{ '1' if u.activo else '0' }}"
+              >
+                <td>{{ u.codigo }}</td>
+                <td>{{ u.nombre }}</td>
+                <td>{{ u.descripcion or '—' }}</td>
+                <td class="text-center">
+                  {% if u.activo %}
+                    <span class="badge bg-success">Activa</span>
+                  {% else %}
+                    <span class="badge bg-secondary">Inactiva</span>
+                  {% endif %}
+                </td>
+
+                {% if is_logged_in() and current_user() and current_user().get("rol") == "admin" %}
+                <td class="text-end">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-primary me-1 btn-edit-ubicacion"
+                    data-bs-toggle="modal"
+                    data-bs-target="#modalEditarUbicacion"
+                  >
+                    Editar
+                  </button>
+
+                  <form
+                    method="post"
+                    action="{{ url_for('ubicaciones_delete', uid=u.id) }}"
+                    class="d-inline form-delete-ubicacion"
+                  >
+                    <button
+                      type="submit"
+                      class="btn btn-sm btn-outline-danger btn-delete-ubicacion"
+                      data-nombre="{{ u.nombre }}"
+                    >
+                      Eliminar
+                    </button>
+                  </form>
+                </td>
+                {% endif %}
+              </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="5" class="text-center text-muted py-3">
+                No hay ubicaciones registradas con el filtro actual.
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+{% if is_logged_in() and current_user() and current_user().get("rol") == "admin" %}
+
+<!-- =========================
+     MODAL: NUEVA UBICACIÓN
+     ========================= -->
+<div class="modal fade" id="modalNuevaUbicacion" tabindex="-1" aria-labelledby="modalNuevaUbicacionLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <form method="post" action="{{ url_for('ubicaciones_create') }}">
+        <div class="modal-header">
+          <h5 class="modal-title" id="modalNuevaUbicacionLabel">Nueva ubicación</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-2">
+            <div class="col-md-4">
+              <label class="form-label" for="new_codigo">Código *</label>
+              <input type="text" class="form-control form-control-sm" id="new_codigo" name="codigo" required>
+            </div>
+            <div class="col-md-8">
+              <label class="form-label" for="new_nombre">Nombre *</label>
+              <input type="text" class="form-control form-control-sm" id="new_nombre" name="nombre" required>
+            </div>
+
+            <div class="col-12">
+              <label class="form-label" for="new_descripcion">Descripción</label>
+              <textarea
+                class="form-control form-control-sm"
+                id="new_descripcion"
+                name="descripcion"
+                rows="2"
+              ></textarea>
+            </div>
+
+            <div class="col-12">
+              <div class="form-check mt-2">
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  id="new_activo"
+                  name="activo"
+                  checked
+                >
+                <label class="form-check-label" for="new_activo">
+                  Ubicación activa
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <p class="text-muted mt-2 mb-0" style="font-size: 0.8rem;">
+            Los campos marcados con * son obligatorios.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">
+            Cancelar
+          </button>
+          <button type="submit" class="btn btn-sm btn-primary">
+            Guardar ubicación
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- =========================
+     MODAL: EDITAR UBICACIÓN
+     ========================= -->
+<div class="modal fade" id="modalEditarUbicacion" tabindex="-1" aria-labelledby="modalEditarUbicacionLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <form method="post" id="formEditarUbicacion">
+        <div class="modal-header">
+          <h5 class="modal-title" id="modalEditarUbicacionLabel">Editar ubicación</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" id="edit_ubicacion_id">
+
+          <div class="row g-2">
+            <div class="col-md-4">
+              <label class="form-label" for="edit_codigo">Código</label>
+              <input type="text" class="form-control form-control-sm" id="edit_codigo" name="codigo">
+            </div>
+            <div class="col-md-8">
+              <label class="form-label" for="edit_nombre">Nombre</label>
+              <input type="text" class="form-control form-control-sm" id="edit_nombre" name="nombre">
+            </div>
+
+            <div class="col-12">
+              <label class="form-label" for="edit_descripcion">Descripción</label>
+              <textarea
+                class="form-control form-control-sm"
+                id="edit_descripcion"
+                name="descripcion"
+                rows="2"
+              ></textarea>
+            </div>
+
+            <div class="col-12">
+              <div class="form-check mt-2">
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  id="edit_activo"
+                  name="activo"
+                >
+                <label class="form-check-label" for="edit_activo">
+                  Ubicación activa
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <p class="text-muted mt-2 mb-0" style="font-size: 0.8rem;">
+            Ajusta los datos que necesites y guarda los cambios.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">
+            Cancelar
+          </button>
+          <button type="submit" class="btn btn-sm btn-primary">
+            Guardar cambios
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% if is_logged_in() and current_user() and current_user().get("rol") == "admin" %}
+<script>
+  (function () {
+    // Base URL para editar: /ubicaciones/<id>/edit
+    const editarBaseUrl = "{{ url_for('ubicaciones_edit', uid=0).replace('0/edit', '') }}";
+
+    const modalEditar = document.getElementById('modalEditarUbicacion');
+    const formEditar = document.getElementById('formEditarUbicacion');
+
+    if (modalEditar && formEditar) {
+      modalEditar.addEventListener('show.bs.modal', function (event) {
+        const button = event.relatedTarget;
+        if (!button) return;
+
+        const row = button.closest('.ubicacion-row');
+        if (!row) return;
+
+        const id = row.dataset.id;
+        const codigo = row.dataset.codigo || '';
+        const nombre = row.dataset.nombre || '';
+        const descripcion = row.dataset.descripcion || '';
+        const activo = row.dataset.activo === '1';
+
+        document.getElementById('edit_ubicacion_id').value = id;
+        document.getElementById('edit_codigo').value = codigo;
+        document.getElementById('edit_nombre').value = nombre;
+        document.getElementById('edit_descripcion').value = descripcion;
+        document.getElementById('edit_activo').checked = activo;
+
+        formEditar.action = editarBaseUrl + id + "/edit";
+      });
+    }
+
+    // Confirmación para eliminar
+    const deleteForms = document.querySelectorAll('.form-delete-ubicacion');
+    deleteForms.forEach(function (form) {
+      form.addEventListener('submit', function (e) {
+        const btn = form.querySelector('.btn-delete-ubicacion');
+        const nombre = btn ? btn.getAttribute('data-nombre') : '';
+        const confirmar = confirm(
+          "¿Seguro que deseas eliminar la ubicación: " + (nombre || "esta ubicación") + "?"
+        );
+        if (!confirmar) {
+          e.preventDefault();
+        }
+      });
+    });
+  })();
+</script>
+{% endif %}
+
+{% endblock %}

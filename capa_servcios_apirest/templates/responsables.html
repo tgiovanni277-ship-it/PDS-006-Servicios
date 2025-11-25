@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Responsables de entrega | PDS-006{% endblock %}
+
+{% block page_header %}
+<h1>
+  <i class="fas fa-user-tie"></i>
+  Responsables de Entrega
+</h1>
+<p>
+  Técnicos o representantes de las empresas externas que entregan los equipos.
+</p>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <span class="badge badge-primary fs-6 px-3 py-2">
+      <i class="fas fa-list me-1"></i>
+      Total: <strong>{{ responsables|length }}</strong> responsables
+    </span>
+  </div>
+</div>
+
+<div class="table-wrapper">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th><i class="fas fa-hashtag me-1"></i>ID</th>
+            <th><i class="fas fa-id-card me-1"></i>Documento</th>
+            <th><i class="fas fa-user me-1"></i>Nombre</th>
+            <th><i class="fas fa-building me-1"></i>Empresa</th>
+            <th><i class="fas fa-phone me-1"></i>Teléfono / Email</th>
+            <th><i class="fas fa-info-circle me-1"></i>Estado</th>
+            <th><i class="fas fa-laptop-medical me-1"></i>Equipos</th>
+            <th><i class="fas fa-calendar me-1"></i>Creado</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for r in responsables %}
+          <tr>
+            <td class="text-muted">{{ r.id }}</td>
+            <td><code>{{ r.documento }}</code></td>
+            <td><strong>{{ r.nombre }}</strong></td>
+            <td>{{ r.empresa.nombre if r.empresa else "-" }}</td>
+            <td>
+              <div>{{ r.telefono or "-" }}</div>
+              <small class="text-muted">{{ r.email or "" }}</small>
+            </td>
+            <td>
+              {% if r.activo %}
+                <span class="badge rounded-pill bg-success-subtle text-success">
+                  Activo
+                </span>
+              {% else %}
+                <span class="badge rounded-pill bg-secondary-subtle text-secondary">
+                  Inactivo
+                </span>
+              {% endif %}
+            </td>
+            <td>
+              <span class="badge rounded-pill bg-light text-muted border">
+                {{ r.equipos|length }}
+              </span>
+            </td>
+            <td>
+              <small class="text-muted">{{ r.creado_en }}</small>
+            </td>
+          </tr>
+        {% else %}
+          <tr>
+            <td colspan="8" class="text-center text-muted py-5">
+              <i class="fas fa-inbox fa-2x mb-3 d-block"></i>
+              <p class="mb-0">No hay responsables de entrega registrados</p>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card card-soft mt-4">
+  <div class="card-body">
+    <h5 class="card-title mb-3">
+      <i class="fas fa-code me-2 text-primary"></i>
+      Endpoints API
+    </h5>
+    <div class="row g-3">
+      <div class="col-12 col-md-6">
+        <code>GET /api/responsables-entrega</code> - Listar todos los responsables
+      </div>
+      <div class="col-12 col-md-6">
+        <code>POST /api/responsables-entrega</code> - Crear nuevo responsable
+      </div>
+      <div class="col-12 col-md-6">
+        <code>PUT /api/responsables-entrega/&lt;id&gt;</code> - Actualizar responsable
+      </div>
+      <div class="col-12 col-md-6">
+        <code>DELETE /api/responsables-entrega/&lt;id&gt;</code> - Eliminar responsable
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
